@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aevum AgentPayMeter — tUSD8 AI Microtransactions on QDay</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a2f;
+      --card-2: #18223d;
+      --border: #263456;
+      --text: #e6edf8;
+      --muted: #93a4c4;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #162244 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+    }
+    .brand h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot.warn { background: var(--amber); }
+    button {
+      cursor: pointer; border: 1px solid transparent; border-radius: 10px;
+      padding: 10px 16px; font-weight: 600; font-size: 0.9rem; transition: 0.15s ease;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #06101f; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary { background: var(--card-2); border-color: var(--border); color: var(--text); }
+    .btn-secondary:hover { border-color: var(--accent); }
+    .btn-danger { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.4); color: var(--red); }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.24); }
+    .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; }
+    .col-12 { grid-column: span 12; }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+    @media (max-width: 860px) { .col-6, .col-4 { grid-column: span 12; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; display: flex; justify-content: space-between; align-items: center; }
+    .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; word-break: break-all; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #0d1426; color: var(--text); font-size: 0.9rem;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .banner {
+      padding: 10px 14px; border-radius: 10px; font-size: 0.86rem; margin-bottom: 16px;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .banner.ok { background: rgba(52, 211, 153, 0.1); border-color: rgba(52, 211, 153, 0.35); color: #a7f3d0; }
+    .banner.err { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.4); color: #fecaca; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+      background: rgba(52, 211, 153, 0.16); color: var(--green);
+    }
+    .badge.revoked { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+    .badge.sim { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Aevum AgentPayMeter</h1>
+        <p>On-chain <strong>tUSD8</strong> AI Agent Pay-Per-Call Escrow, Spending-Cap &amp; Receipt Meter — QDay Aevum Testnet (Chain ID <code>44005</code>)</p>
+      </div>
+      <div class="pill-row">
+        <span class="pill"><span class="dot" id="rpcDot"></span><span id="rpcStatus">Connecting QDay RPC…</span></span>
+        <button class="btn-secondary" id="modeToggleBtn" onclick="toggleMode()">Mode: Live QDay</button>
+        <button class="btn-primary" id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="banner" style="display:none;"></div>
+
+    <!-- Network & Token Telemetry -->
+    <div class="grid" style="margin-bottom: 18px;">
+      <div class="card col-4">
+        <div class="stat-label">QDay Aevum Block</div>
+        <div class="stat-val" id="blockNumber">—</div>
+        <div class="mono" style="color:var(--muted); margin-top:4px;">RPC: https://rpc-test.qday.info</div>
+      </div>
+      <div class="card col-4">
+        <div class="stat-label">Connected Wallet tUSD8</div>
+        <div class="stat-val" id="walletTusd8">—</div>
+        <div class="mono" style="color:var(--muted); margin-top:4px;">
+          <a href="https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483" target="_blank">tUSD8: 0x4565…3483 ↗</a>
+        </div>
+      </div>
+      <div class="card col-4">
+        <div class="stat-label">tUSD8 Live Supply</div>
+        <div class="stat-val" id="tusd8Supply">—</div>
+        <div class="mono" style="color:var(--muted); margin-top:4px;" id="walletAddressDisplay">Not connected (read-only)</div>
+      </div>
+    </div>
+
+    <!-- Contract Address Bar -->
+    <div class="card col-12" style="margin-bottom: 18px;">
+      <div class="row-2" style="align-items: end;">
+        <div>
+          <label for="meterAddress">Deployed AgentPayMeter Contract Address (QDay Testnet 44005)</label>
+          <input id="meterAddress" placeholder="0x... (paste deployed address, or switch to Local Demo Mode)" />
+        </div>
+        <div class="actions" style="margin-top:0;">
+          <button class="btn-secondary" onclick="loadOnChainState()">Load Vaults &amp; Receipts</button>
+          <button class="btn-secondary" onclick="switchToQDayNetwork()">Add / Switch QDay 44005</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Interactive Panels -->
+    <div class="grid">
+      <!-- Create Vault (Owner) -->
+      <div class="card col-6">
+        <h2>1. Create Agent Budget Vault <span class="badge" id="vaultModeBadge">Owner</span></h2>
+        <label for="agentAddr">Authorized AI Agent Address</label>
+        <input id="agentAddr" placeholder="0xAgentAddress..." />
+
+        <div class="row-2">
+          <div>
+            <label for="maxPerCall">Max Per Call (tUSD8)</label>
+            <input id="maxPerCall" type="number" step="0.01" value="1.00" />
+          </div>
+          <div>
+            <label for="dailyCap">Daily Cap (tUSD8)</label>
+            <input id="dailyCap" type="number" step="0.01" value="5.00" />
+          </div>
+        </div>
+
+        <label for="initialDeposit">Initial tUSD8 Escrow Deposit</label>
+        <input id="initialDeposit" type="number" step="0.01" value="10.00" />
+
+        <div class="actions">
+          <button class="btn-primary" onclick="handleCreateVault()">Approve &amp; Create Vault</button>
+          <button class="btn-danger" onclick="handleRevokeVault()">Revoke Active Vault</button>
+          <button class="btn-secondary" onclick="handleRefundVault()">Refund Unused tUSD8</button>
+        </div>
+      </div>
+
+      <!-- Metered AI Call (Agent) -->
+      <div class="card col-6">
+        <h2>2. Settle Metered AI Tool Call <span class="badge">Agent</span></h2>
+        <div class="row-2">
+          <div>
+            <label for="payVaultId">Vault ID</label>
+            <input id="payVaultId" type="number" min="1" value="1" />
+          </div>
+          <div>
+            <label for="payAmount">Call Cost (tUSD8)</label>
+            <input id="payAmount" type="number" step="0.01" value="0.25" />
+          </div>
+        </div>
+
+        <label for="serviceId">AI Tool / Service ID</label>
+        <select id="serviceId">
+          <option value="llm.summarize.v1">llm.summarize.v1 — Document Summarizer</option>
+          <option value="rag.query.v1">rag.query.v1 — Vector Knowledge Search</option>
+          <option value="vision.ocr.v1">vision.ocr.v1 — Invoice OCR Extractor</option>
+          <option value="oracle.price.v1">oracle.price.v1 — Verified Market Feed</option>
+        </select>
+
+        <label for="providerAddr">API / Tool Provider Address</label>
+        <input id="providerAddr" value="0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" />
+
+        <label for="requestNonce">Request ID (hashed on-chain for replay protection)</label>
+        <input id="requestNonce" placeholder="auto-generated if empty" />
+
+        <div class="actions">
+          <button class="btn-primary" onclick="handlePayForService()">Execute payForService()</button>
+        </div>
+      </div>
+
+      <!-- Vaults Table -->
+      <div class="card col-12">
+        <h2>Active Budget Vaults</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Vault</th>
+                <th>Status</th>
+                <th>Agent</th>
+                <th>Escrow Balance</th>
+                <th>Max / Call</th>
+                <th>Spent Today / Daily Cap</th>
+                <th>Calls</th>
+              </tr>
+            </thead>
+            <tbody id="vaultsBody">
+              <tr><td colspan="7" style="color:var(--muted);">No vaults loaded yet. Connect wallet with a deployed contract or click <strong>Mode: Live QDay</strong> to try Local Demo Mode.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- On-Chain Receipts Table -->
+      <div class="card col-12">
+        <h2>Verifiable On-Chain tUSD8 Receipts</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Receipt #</th>
+                <th>Vault</th>
+                <th>Service</th>
+                <th>Provider</th>
+                <th>Amount</th>
+                <th>Request Hash</th>
+                <th>Proof</th>
+              </tr>
+            </thead>
+            <tbody id="receiptsBody">
+              <tr><td colspan="7" style="color:var(--muted);">No receipts issued yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const QDAY_RPC = "https://rpc-test.qday.info";
+    const QDAY_CHAIN_ID = 44005;
+    const QDAY_CHAIN_HEX = "0xabe5";
+    const EXPLORER_BASE = "https://explorer-test.qday.info";
+    const TUSD8_ADDRESS = "0x456569838f1d43009A91ebA4263147Afd7233483";
+
+    const ERC20_ABI = [
+      "function symbol() view returns (string)",
+      "function decimals() view returns (uint8)",
+      "function totalSupply() view returns (uint256)",
+      "function balanceOf(address) view returns (uint256)",
+      "function approve(address, uint256) returns (bool)"
+    ];
+
+    const METER_ABI = [
+      "function createVault(address agent, uint256 maxPerCall, uint256 dailyCap, uint256 initialDeposit) returns (uint256)",
+      "function deposit(uint256 vaultId, uint256 amount)",
+      "function revokeAgent(uint256 vaultId)",
+      "function refundUnused(uint256 vaultId) returns (uint256)",
+      "function payForService(uint256 vaultId, address provider, uint256 amount, bytes32 serviceId, bytes32 requestHash) returns (uint256)",
+      "function getVault(uint256 vaultId) view returns (tuple(uint256 vaultId, address owner, address agent, uint256 balance, uint256 maxPerCall, uint256 dailyCap, uint256 spentToday, uint256 windowStart, uint256 totalSpent, uint256 callCount, bool active))",
+      "function getReceipt(uint256 receiptId) view returns (tuple(uint256 receiptId, uint256 vaultId, address owner, address agent, address provider, uint256 amount, bytes32 serviceId, bytes32 requestHash, uint256 timestamp))",
+      "function getOwnerVaultIds(address owner) view returns (uint256[])",
+      "function getVaultReceiptIds(uint256 vaultId) view returns (uint256[])"
+    ];
+
+    const readProvider = new ethers.JsonRpcProvider(QDAY_RPC);
+    let browserProvider = null;
+    let signer = null;
+    let connectedAddress = null;
+    let demoMode = false;
+
+    // Local simulation state (for instant judge walkthrough without faucet delay)
+    const simState = {
+      walletTusd8: 100.0,
+      nextVaultId: 1,
+      nextReceiptId: 1,
+      vaults: [],
+      receipts: [],
+      usedHashes: new Set()
+    };
+
+    function showBanner(msg, type = "") {
+      const el = document.getElementById("statusBanner");
+      el.className = "banner" + (type ? " " + type : "");
+      el.innerHTML = msg;
+      el.style.display = "block";
+    }
+
+    function shortAddr(addr) {
+      if (!addr || addr.length < 12) return addr || "—";
+      return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
+    }
+
+    function fmtUsd(raw6) {
+      return `${Number(ethers.formatUnits(raw6, 6)).toFixed(2)} tUSD8`;
+    }
+
+    async function pollQDayTelemetry() {
+      try {
+        const [net, block, supply] = await Promise.all([
+          readProvider.getNetwork(),
+          readProvider.getBlockNumber(),
+          new ethers.Contract(TUSD8_ADDRESS, ERC20_ABI, readProvider).totalSupply()
+        ]);
+        document.getElementById("blockNumber").textContent = `#${block.toLocaleString()}`;
+        document.getElementById("tusd8Supply").textContent =
+          `${Number(ethers.formatUnits(supply, 6)).toLocaleString(undefined, { maximumFractionDigits: 2 })} tUSD8`;
+        document.getElementById("rpcStatus").textContent = `QDay Testnet (${net.chainId}) Live`;
+        document.getElementById("rpcDot").className = "dot";
+      } catch (err) {
+        document.getElementById("rpcStatus").textContent = "QDay RPC Offline";
+        document.getElementById("rpcDot").className = "dot warn";
+      }
+    }
+
+    async function switchToQDayNetwork() {
+      if (!window.ethereum) {
+        showBanner("No browser wallet detected. Switch to <strong>Local Demo Mode</strong> to test the full flow immediately.", "err");
+        return;
+      }
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: QDAY_CHAIN_HEX }]
+        });
+      } catch (e) {
+        if (e.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: QDAY_CHAIN_HEX,
+              chainName: "QDay Aevum Testnet",
+              nativeCurrency: { name: "tQDAY", symbol: "tQDAY", decimals: 18 },
+              rpcUrls: [QDAY_RPC],
+              blockExplorerUrls: [EXPLORER_BASE]
+            }]
+          });
+        } else {
+          showBanner(`Network switch failed: ${e.message}`, "err");
+        }
+      }
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        showBanner("MetaMask / EIP-1193 wallet not found. Switching to <strong>Local Demo Mode</strong> so you can test every action right away.", "");
+        if (!demoMode) toggleMode();
+        return;
+      }
+      try {
+        await switchToQDayNetwork();
+        browserProvider = new ethers.BrowserProvider(window.ethereum);
+        signer = await browserProvider.getSigner();
+        connectedAddress = await signer.getAddress();
+        document.getElementById("connectBtn").textContent = shortAddr(connectedAddress);
+        document.getElementById("walletAddressDisplay").textContent = `Wallet: ${shortAddr(connectedAddress)}`;
+        if (!document.getElementById("agentAddr").value) {
+          document.getElementById("agentAddr").value = connectedAddress;
+        }
+        const tusd8 = new ethers.Contract(TUSD8_ADDRESS, ERC20_ABI, readProvider);
+        const bal = await tusd8.balanceOf(connectedAddress);
+        document.getElementById("walletTusd8").textContent = fmtUsd(bal);
+        showBanner(`Connected to QDay Aevum Testnet as <code>${connectedAddress}</code>.`, "ok");
+        await loadOnChainState();
+      } catch (err) {
+        showBanner(`Wallet connection failed: ${err.message}`, "err");
+      }
+    }
+
+    function toggleMode() {
+      demoMode = !demoMode;
+      const btn = document.getElementById("modeToggleBtn");
+      const badge = document.getElementById("vaultModeBadge");
+      if (demoMode) {
+        btn.textContent = "Mode: Local Demo";
+        badge.textContent = "Demo Sim";
+        badge.className = "badge sim";
+        document.getElementById("walletTusd8").textContent = `${simState.walletTusd8.toFixed(2)} tUSD8`;
+        document.getElementById("walletAddressDisplay").textContent = "Demo Wallet: 0xAevum…Demo";
+        if (!document.getElementById("agentAddr").value) {
+          document.getElementById("agentAddr").value = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+        }
+        showBanner("Local Demo Mode enabled — mirrors exact <code>AgentPayMeter.sol</code> rules (maxPerCall, dailyCap, replay protection, revoke, refund) while still reading live QDay Testnet telemetry.", "");
+        renderSimTables();
+      } else {
+        btn.textContent = "Mode: Live QDay";
+        badge.textContent = "Owner";
+        badge.className = "badge";
+        showBanner("Switched back to Live QDay Aevum Testnet (Chain ID 44005).", "");
+      }
+    }
+
+    function renderVaults(vaults) {
+      const tbody = document.getElementById("vaultsBody");
+      if (!vaults.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No vaults yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = vaults.map(v => `
+        <tr>
+          <td class="mono">#${v.vaultId}</td>
+          <td><span class="badge ${v.active ? "" : "revoked"}">${v.active ? "Active" : "Revoked"}</span></td>
+          <td class="mono">${shortAddr(v.agent)}</td>
+          <td class="mono">${v.balanceFmt}</td>
+          <td class="mono">${v.maxPerCallFmt}</td>
+          <td class="mono">${v.spentTodayFmt} / ${v.dailyCapFmt}</td>
+          <td class="mono">${v.callCount}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderReceipts(receipts) {
+      const tbody = document.getElementById("receiptsBody");
+      if (!receipts.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);">No receipts issued yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = receipts.map(r => `
+        <tr>
+          <td class="mono">#${r.receiptId}</td>
+          <td class="mono">#${r.vaultId}</td>
+          <td class="mono">${r.serviceLabel}</td>
+          <td class="mono"><a href="${EXPLORER_BASE}/address/${r.provider}" target="_blank">${shortAddr(r.provider)} ↗</a></td>
+          <td class="mono">${r.amountFmt}</td>
+          <td class="mono">${shortAddr(r.requestHash)}</td>
+          <td>${r.txHash ? `<a href="${EXPLORER_BASE}/tx/${r.txHash}" target="_blank">Explorer ↗</a>` : '<span class="badge sim">Simulated</span>'}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderSimTables() {
+      document.getElementById("walletTusd8").textContent = `${simState.walletTusd8.toFixed(2)} tUSD8`;
+      renderVaults(simState.vaults.map(v => ({
+        ...v,
+        balanceFmt: `${v.balance.toFixed(2)} tUSD8`,
+        maxPerCallFmt: `${v.maxPerCall.toFixed(2)} tUSD8`,
+        spentTodayFmt: `${v.spentToday.toFixed(2)}`,
+        dailyCapFmt: `${v.dailyCap.toFixed(2)} tUSD8`
+      })));
+      renderReceipts(simState.receipts.map(r => ({
+        ...r,
+        amountFmt: `${r.amount.toFixed(2)} tUSD8`
+      })));
+    }
+
+    async function loadOnChainState() {
+      if (demoMode) return renderSimTables();
+      const addr = document.getElementById("meterAddress").value.trim();
+      if (!ethers.isAddress(addr) || !connectedAddress) return;
+      try {
+        const meter = new ethers.Contract(addr, METER_ABI, readProvider);
+        const ids = await meter.getOwnerVaultIds(connectedAddress);
+        const vaults = [];
+        const receipts = [];
+        for (const id of ids) {
+          const v = await meter.getVault(id);
+          vaults.push({
+            vaultId: v.vaultId.toString(),
+            active: v.active,
+            agent: v.agent,
+            balanceFmt: fmtUsd(v.balance),
+            maxPerCallFmt: fmtUsd(v.maxPerCall),
+            spentTodayFmt: Number(ethers.formatUnits(v.spentToday, 6)).toFixed(2),
+            dailyCapFmt: fmtUsd(v.dailyCap),
+            callCount: v.callCount.toString()
+          });
+          const rIds = await meter.getVaultReceiptIds(id);
+          for (const rid of rIds) {
+            const r = await meter.getReceipt(rid);
+            receipts.push({
+              receiptId: r.receiptId.toString(),
+              vaultId: r.vaultId.toString(),
+              serviceLabel: shortAddr(r.serviceId),
+              provider: r.provider,
+              amountFmt: fmtUsd(r.amount),
+              requestHash: r.requestHash,
+              txHash: null
+            });
+          }
+        }
+        renderVaults(vaults);
+        renderReceipts(receipts);
+      } catch (err) {
+        showBanner(`Failed to read contract state: ${err.message}`, "err");
+      }
+    }
+
+    async function handleCreateVault() {
+      const agent = document.getElementById("agentAddr").value.trim();
+      const maxPerCall = parseFloat(document.getElementById("maxPerCall").value);
+      const dailyCap = parseFloat(document.getElementById("dailyCap").value);
+      const deposit = parseFloat(document.getElementById("initialDeposit").value);
+
+      if (!ethers.isAddress(agent)) return showBanner("Enter a valid EVM address for the AI agent.", "err");
+      if (!(maxPerCall > 0 && dailyCap >= maxPerCall)) return showBanner("Invalid caps: require 0 < maxPerCall <= dailyCap.", "err");
+
+      if (demoMode) {
+        if (deposit > simState.walletTusd8) return showBanner("Insufficient demo tUSD8 balance.", "err");
+        simState.walletTusd8 -= deposit;
+        const id = simState.nextVaultId++;
+        simState.vaults.push({ vaultId: id, active: true, agent, balance: deposit, maxPerCall, dailyCap, spentToday: 0, callCount: 0 });
+        document.getElementById("payVaultId").value = id;
+        showBanner(`Created Vault #${id} with ${deposit.toFixed(2)} tUSD8 escrow (cap: ${maxPerCall.toFixed(2)}/call, ${dailyCap.toFixed(2)}/day).`, "ok");
+        return renderSimTables();
+      }
+
+      const meterAddr = document.getElementById("meterAddress").value.trim();
+      if (!signer || !ethers.isAddress(meterAddr)) {
+        return showBanner("Connect wallet and enter a deployed AgentPayMeter address (or use Local Demo Mode).", "err");
+      }
+      try {
+        const depRaw = ethers.parseUnits(deposit.toString(), 6);
+        const tusd8 = new ethers.Contract(TUSD8_ADDRESS, ERC20_ABI, signer);
+        showBanner("Step 1/2: Approving tUSD8 spend…");
+        await (await tusd8.approve(meterAddr, depRaw)).wait();
+
+        const meter = new ethers.Contract(meterAddr, METER_ABI, signer);
+        showBanner("Step 2/2: Creating vault on QDay Aevum Testnet…");
+        const tx = await meter.createVault(
+          agent,
+          ethers.parseUnits(maxPerCall.toString(), 6),
+          ethers.parseUnits(dailyCap.toString(), 6),
+          depRaw
+        );
+        await tx.wait();
+        showBanner(`Vault created! <a href="${EXPLORER_BASE}/tx/${tx.hash}" target="_blank">View on QDay Explorer ↗</a>`, "ok");
+        await loadOnChainState();
+      } catch (err) {
+        showBanner(`Create vault failed: ${err.shortMessage || err.message}`, "err");
+      }
+    }
+
+    async function handlePayForService() {
+      const vaultId = parseInt(document.getElementById("payVaultId").value, 10);
+      const amount = parseFloat(document.getElementById("payAmount").value);
+      const serviceLabel = document.getElementById("serviceId").value;
+      const provider = document.getElementById("providerAddr").value.trim();
+      const nonceInput = document.getElementById("requestNonce").value.trim() || `req-${Date.now()}-${Math.floor(Math.random()*1e5)}`;
+      const serviceHash = ethers.keccak256(ethers.toUtf8Bytes(serviceLabel));
+      const reqHash = ethers.keccak256(ethers.toUtf8Bytes(nonceInput));
+
+      if (!ethers.isAddress(provider)) return showBanner("Enter a valid provider address.", "err");
+
+      if (demoMode) {
+        const v = simState.vaults.find(x => x.vaultId === vaultId);
+        if (!v) return showBanner(`Vault #${vaultId} not found.`, "err");
+        if (!v.active) return showBanner(`Revert: VaultNotActive(#${vaultId}).`, "err");
+        if (simState.usedHashes.has(reqHash)) return showBanner(`Revert: RequestAlreadyPaid(${shortAddr(reqHash)}).`, "err");
+        if (amount > v.maxPerCall) return showBanner(`Revert: ExceedsMaxPerCall(${amount} > ${v.maxPerCall}).`, "err");
+        if (v.spentToday + amount > v.dailyCap) return showBanner(`Revert: ExceedsDailyCap(${(v.spentToday + amount).toFixed(2)} > ${v.dailyCap}).`, "err");
+        if (amount > v.balance) return showBanner(`Revert: InsufficientVaultBalance.`, "err");
+
+        simState.usedHashes.add(reqHash);
+        v.balance -= amount;
+        v.spentToday += amount;
+        v.callCount += 1;
+        const rid = simState.nextReceiptId++;
+        simState.receipts.unshift({ receiptId: rid, vaultId, serviceLabel, provider, amount, requestHash: reqHash, txHash: null });
+        showBanner(`Receipt #${rid} issued! Paid <strong>${amount.toFixed(2)} tUSD8</strong> for <code>${serviceLabel}</code> (requestHash <code>${shortAddr(reqHash)}</code>).`, "ok");
+        return renderSimTables();
+      }
+
+      const meterAddr = document.getElementById("meterAddress").value.trim();
+      if (!signer || !ethers.isAddress(meterAddr)) {
+        return showBanner("Connect authorized agent wallet and enter deployed contract address (or use Local Demo Mode).", "err");
+      }
+      try {
+        const meter = new ethers.Contract(meterAddr, METER_ABI, signer);
+        const tx = await meter.payForService(vaultId, provider, ethers.parseUnits(amount.toString(), 6), serviceHash, reqHash);
+        await tx.wait();
+        showBanner(`Metered payment settled! <a href="${EXPLORER_BASE}/tx/${tx.hash}" target="_blank">View Receipt Tx on QDay Explorer ↗</a>`, "ok");
+        await loadOnChainState();
+      } catch (err) {
+        showBanner(`payForService failed: ${err.shortMessage || err.message}`, "err");
+      }
+    }
+
+    async function handleRevokeVault() {
+      const vaultId = parseInt(document.getElementById("payVaultId").value, 10);
+      if (demoMode) {
+        const v = simState.vaults.find(x => x.vaultId === vaultId);
+        if (!v) return showBanner(`Vault #${vaultId} not found.`, "err");
+        v.active = false;
+        showBanner(`Revoked agent on Vault #${vaultId}. All further payForService calls are blocked.`, "ok");
+        return renderSimTables();
+      }
+      const meterAddr = document.getElementById("meterAddress").value.trim();
+      if (!signer || !ethers.isAddress(meterAddr)) return showBanner("Connect owner wallet first.", "err");
+      try {
+        const tx = await new ethers.Contract(meterAddr, METER_ABI, signer).revokeAgent(vaultId);
+        await tx.wait();
+        showBanner(`Agent revoked! <a href="${EXPLORER_BASE}/tx/${tx.hash}" target="_blank">View Tx ↗</a>`, "ok");
+        await loadOnChainState();
+      } catch (err) {
+        showBanner(`Revoke failed: ${err.shortMessage || err.message}`, "err");
+      }
+    }
+
+    async function handleRefundVault() {
+      const vaultId = parseInt(document.getElementById("payVaultId").value, 10);
+      if (demoMode) {
+        const v = simState.vaults.find(x => x.vaultId === vaultId);
+        if (!v || v.balance <= 0) return showBanner(`No unspent balance in Vault #${vaultId}.`, "err");
+        const amt = v.balance;
+        v.balance = 0;
+        simState.walletTusd8 += amt;
+        showBanner(`Refunded ${amt.toFixed(2)} unspent tUSD8 from Vault #${vaultId} back to owner.`, "ok");
+        return renderSimTables();
+      }
+      const meterAddr = document.getElementById("meterAddress").value.trim();
+      if (!signer || !ethers.isAddress(meterAddr)) return showBanner("Connect owner wallet first.", "err");
+      try {
+        const tx = await new ethers.Contract(meterAddr, METER_ABI, signer).refundUnused(vaultId);
+        await tx.wait();
+        showBanner(`Refunded unused tUSD8! <a href="${EXPLORER_BASE}/tx/${tx.hash}" target="_blank">View Tx ↗</a>`, "ok");
+        await loadOnChainState();
+      } catch (err) {
+        showBanner(`Refund failed: ${err.shortMessage || err.message}`, "err");
+      }
+    }
+
+    pollQDayTelemetry();
+    setInterval(pollQDayTelemetry, 15000);
+  </script>
+</body>
+</html>

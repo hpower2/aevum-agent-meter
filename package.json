@@ -1,0 +1,22 @@
+{
+  "name": "aevum-agent-meter",
+  "version": "1.0.0",
+  "description": "On-chain tUSD8 AI Agent Pay-Per-Call Escrow, Spending-Cap & Receipt Meter for QDay Aevum Testnet",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "test:unit": "hardhat test test/AgentPayMeter.test.js",
+    "test:fork": "FORK_QDAY=1 hardhat test test/AgentPayMeter.fork.test.js",
+    "deploy:qday": "hardhat run scripts/deploy.js --network qdayTestnet",
+    "verify:rpc": "python3 -u scripts/verify_qday_rpc.py",
+    "web": "python3 -u -m http.server 8080 --directory web"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.4.7",
+    "hardhat": "^2.22.17"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.1.0"
+  }
+}
